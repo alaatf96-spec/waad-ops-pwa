@@ -256,6 +256,73 @@ test('Ahmad Khorbati / Ahmed Kh. are the same person as t51 Ahmad Kharbatli', ()
   assert.equal(g.ctx.canonStaff_({ name: 'Ahmed Kh.' }).id, 't51');
 });
 
+test('retired t38 stays Nihma Almawla; Ahmad Sharaf and Walid Sharara use fresh IDs', () => {
+  const g = makeFakeGas();
+  assert.equal(g.ctx.TEACHER_ROSTER.some((p) => p.id === 't38'), false);
+  assert.equal(g.ctx.TEACHER_ROSTER.find((p) => p.id === 't52').name, 'Ahmad Sharaf');
+  assert.equal(g.ctx.TEACHER_ROSTER.find((p) => p.id === 't53').name, 'Walid Sharara');
+  const nihma = g.ctx.canonStaff_({ id: 't38', name: 'Nihma Almawla', status: 'late' });
+  assert.equal(nihma.id, 't38');
+  assert.equal(nihma.name, 'Nihma Almawla');
+  assert.equal(g.ctx.canonStaff_({ name: 'Nihma Almawla' }).id, 't38');
+  assert.equal(g.ctx.canonStaff_({ name: 'Ahmad Sharaf' }).id, 't52');
+  assert.equal(g.ctx.canonStaff_({ name: 'Walid Sharara' }).id, 't53');
+  // A reused-id payload must not rename Nihma's historical t38 row.
+  const reused = g.ctx.canonStaff_({ id: 't38', name: 'Ahmad Sharaf', status: 'on_time' });
+  assert.equal(reused.id, 't38');
+  assert.equal(reused.name, 'Nihma Almawla');
+});
+
+test('historical t38 mark survives a later upload that adds t52 and t53', () => {
+  const g = makeFakeGas({ scriptProps: { UPLOAD_TOKEN: TOKEN }, now: '2026-09-29T06:00:00Z' });
+  const first = post(g, {
+    token: TOKEN, kind: 'attendance', date: DAY, schema: 2,
+    marks: [{ id: 't38', name: 'Nihma Almawla', role: 'teacher', grade: '', status: 'late', markedAt: '2026-09-29T04:50:00Z' }],
+    rows: [{ date: DAY, id: 't38', name: 'Nihma Almawla', role: 'teacher', grade: '', status: '' }]
+  });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  const later = post(g, {
+    token: TOKEN, kind: 'attendance', date: DAY, schema: 2,
+    marks: [
+      { id: 't52', name: 'Ahmad Sharaf', role: 'teacher', grade: '', status: 'on_time', markedAt: '2026-09-29T05:10:00Z' },
+      { id: 't53', name: 'Walid Sharara', role: 'teacher', grade: '', status: 'absent', markedAt: '2026-09-29T05:11:00Z' }
+    ],
+    rows: [
+      { date: DAY, id: 't52', name: 'Ahmad Sharaf', role: 'teacher', grade: '', status: '' },
+      { date: DAY, id: 't53', name: 'Walid Sharara', role: 'teacher', grade: '', status: '' }
+    ]
+  });
+  assert.equal(later.ok, true, JSON.stringify(later));
+  const rows = csvRows(g);
+  const nihma = rows.find((r) => r.ID === 't38');
+  assert.equal(nihma.Name, 'Nihma Almawla');
+  assert.equal(nihma.Status, 'late');
+  assert.equal(rows.find((r) => r.ID === 't52').Name, 'Ahmad Sharaf');
+  assert.equal(rows.find((r) => r.ID === 't52').Status, 'on_time');
+  assert.equal(rows.find((r) => r.ID === 't53').Name, 'Walid Sharara');
+  assert.equal(rows.find((r) => r.ID === 't53').Status, 'absent');
+  assert.equal(rows.filter((r) => r.ID === 't38').length, 1);
+});
+
+test('Sheet-only Nihma Almawla row keeps t38 and is not attributed to Ahmad Sharaf', () => {
+  const g = makeFakeGas({ scriptProps: { UPLOAD_TOKEN: TOKEN }, now: '2026-09-29T06:00:00Z' });
+  const staffCsv = '\uFEFF#,Staff,Role,Status,Time,Notes\r\n"38","Nihma Almawla","teacher","Late","",""\r\n"2","Omar Gahtani","ops","","",""';
+  g.scratch.createFile(`assembly-attendance-${DAY}.csv`, staffCsv, 'text/csv');
+  const res = post(g, {
+    token: TOKEN, kind: 'attendance', date: DAY, schema: 2,
+    marks: [{ id: 't52', name: 'Ahmad Sharaf', role: 'teacher', grade: '', status: 'on_time', markedAt: '2026-09-29T05:30:00Z' }],
+    rows: [{ date: DAY, id: 't52', name: 'Ahmad Sharaf', role: 'teacher', grade: '', status: '' }]
+  });
+  assert.equal(res.ok, true, JSON.stringify(res));
+  const rows = csvRows(g);
+  const nihma = rows.find((r) => /nihma/i.test(r.Name));
+  assert.equal(nihma.ID, 't38');
+  assert.equal(nihma.Name, 'Nihma Almawla');
+  assert.equal(nihma.Status, 'late');
+  assert.equal(rows.find((r) => r.ID === 't52').Name, 'Ahmad Sharaf');
+  assert.equal(rows.some((r) => r.ID === 't38' && /ahmad sharaf/i.test(r.Name)), false);
+});
+
 test('fillOnly replay fills blanks but never changes an existing status', () => {
   const g = makeFakeGas({ scriptProps: { UPLOAD_TOKEN: TOKEN }, now: '2026-09-29T06:00:00Z' });
   post(g, v2({ t02: ['late', '2026-09-29T04:50:00Z'] }));

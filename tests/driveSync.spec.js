@@ -108,6 +108,26 @@ describe('PWA attendance sync safety', () => {
     expect(calls[0].token).toBe('r-M-LW1rIuLxESItwMg10v13SYr0P7aH');
   });
 
+  it('historical t38 marks keep Nihma Almawla on CSV export and replay, and t52/t53 stay separate', async () => {
+    const { sync } = await load('2026-12-16T05:00:00Z');
+    const csv = sync.buildAttendanceCsv('2026-12-16', { t38: 'late', t52: 'on_time' }, {
+      t38: '2026-12-16T04:40:00.000Z',
+      t52: '2026-12-16T04:41:00.000Z'
+    });
+    expect(csv).toContain('"t38","Nihma Almawla"');
+    expect(csv).toContain('"t52","Ahmad Sharaf"');
+    expect(csv).toContain('"t53","Walid Sharara"');
+    expect(csv).not.toMatch(/"t38","Ahmad Sharaf"/);
+
+    await sync.recordAttendanceMark('2026-12-16', 't38', 'late');
+    await sync.syncAttendanceNow('2026-12-16');
+    const body = calls.find((c) => c.kind === 'attendance');
+    expect(body.marks).toEqual([expect.objectContaining({ id: 't38', name: 'Nihma Almawla', status: 'late' })]);
+    expect(body.rows.some((r) => r.id === 't38' && r.name === 'Nihma Almawla')).toBe(true);
+    expect(body.rows.some((r) => r.id === 't52')).toBe(true);
+    expect(body.rows.some((r) => r.id === 't38' && r.name === 'Ahmad Sharaf')).toBe(false);
+  });
+
   it('without a configured relay URL nothing is sent and marks stay on the phone', async () => {
     const { sync } = await load('2026-09-29T04:50:00Z', '');
     vi.stubEnv('VITE_DRIVE_UPLOAD_URL', 'REPLACE_ME');
