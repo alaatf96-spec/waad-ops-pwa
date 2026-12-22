@@ -3,7 +3,7 @@
  * Primary: Apps Script webhook (no OAuth client needed on phone).
  * Fallback: GIS drive.file token client when VITE_GOOGLE_CLIENT_ID is set.
  */
-import { TEACHER_ROSTER, STUDENT_ROSTER, STAFF_ID_MERGES } from '../data/roster.js';
+import { TEACHER_ROSTER, STUDENT_ROSTER, STAFF_ID_MERGES, RETIRED_STAFF, staffIdentityRoster } from '../data/roster.js';
 import {
   getAttendanceRecord,
   saveAttendance,
@@ -342,8 +342,14 @@ function csvEscape(c) {
   return `"${String(c ?? '').replace(/"/g, '""')}"`;
 }
 
+/** Active roster, plus retired staff who still have a mark on this day (keeps t38 history in CSV). */
+function attendancePeopleForDay(marks) {
+  const extra = RETIRED_STAFF.filter((p) => marks && String(marks[p.id] || '').trim());
+  return TEACHER_ROSTER.concat(extra);
+}
+
 export function buildAttendanceRows(date, marks, markTimes = {}) {
-  return TEACHER_ROSTER.map((p) => ({
+  return attendancePeopleForDay(marks).map((p) => ({
     date,
     id: p.id,
     name: p.name,
@@ -356,7 +362,7 @@ export function buildAttendanceRows(date, marks, markTimes = {}) {
 
 export function buildAttendanceCsv(date, marks, markTimes = {}) {
   const header = ['Date', 'ID', 'Name', 'Role', 'Grade', 'Status', 'MarkedAt'];
-  const rows = TEACHER_ROSTER.map((p) => [
+  const rows = attendancePeopleForDay(marks).map((p) => [
     date,
     p.id,
     p.name,
@@ -449,7 +455,7 @@ export async function syncAttendanceNow(date = todayRiyadh(), { keepalive = fals
     const name = `assembly-attendance-${date}.csv`;
     let file;
     if (hasWebhookUpload()) {
-      const markList = buildMarkList(marks, markTimes, TEACHER_ROSTER, rec.updatedAt);
+      const markList = buildMarkList(marks, markTimes, staffIdentityRoster(), rec.updatedAt);
       file = await uploadViaWebhook({
         kind: 'attendance',
         name,
@@ -951,7 +957,7 @@ export async function replayLocalHistoryOnce() {
     const d = rec.date;
     if (done[d] || d > today || isWeekendDate(d) || countMarks(rec.marks) === 0) continue;
     try {
-      const markList = buildMarkList(rec.marks, rec.markTimes || {}, TEACHER_ROSTER, rec.updatedAt);
+      const markList = buildMarkList(rec.marks, rec.markTimes || {}, staffIdentityRoster(), rec.updatedAt);
       const r = await uploadViaWebhook({
         kind: 'attendance',
         name: `assembly-attendance-${d}.csv`,

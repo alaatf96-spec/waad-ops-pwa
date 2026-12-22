@@ -37,7 +37,6 @@ export const TEACHER_ROSTER = [
   { id: "t35", name: "Mohammed Saleh", role: "teacher" },
   { id: "t36", name: "Nader Abouzeid", role: "teacher" },
   { id: "t37", name: "Nasir Malik", role: "teacher" },
-  { id: "t38", name: "Nihma Almawla", role: "teacher" },
   { id: "t39", name: "Omar Abdouni", role: "teacher" },
   { id: "t40", name: "Omar Alkunaydri", role: "teacher" },
   { id: "t41", name: "Osama Althuwaybi", role: "teacher" },
@@ -50,7 +49,23 @@ export const TEACHER_ROSTER = [
   { id: "t49", name: "Souhaim Najah", role: "teacher" },
   { id: "t50", name: "Yamen Zahreddine", role: "teacher" },
   { id: "t51", name: "Ahmad Kharbatli", role: "teacher" }, // a.kharbatli@ (also spelled Ahmad Khorbati / "Ahmed Kh.")
+  { id: "t52", name: "Ahmad Sharaf", role: "teacher" }, // joined 22 Dec 2026; t38 stays retired with Nihma Almawla's history
+  { id: "t53", name: "Walid Sharara", role: "teacher" },
 ];
+
+/**
+ * Staff removed from the active assembly roster. IDs stay reserved so historical
+ * marks (IndexedDB, daily CSV, Sheet, Assembly_Attendance_Master) keep the original person.
+ * t38 Nihma Almawla: attendance Sep–16 Dec 2026. Do not reuse t38.
+ */
+export const RETIRED_STAFF = [
+  { id: "t38", name: "Nihma Almawla", role: "teacher" },
+];
+
+/** Active roster plus retired IDs, for resolving names on historical marks. */
+export function staffIdentityRoster() {
+  return TEACHER_ROSTER.concat(RETIRED_STAFF);
+}
 
 /** Boys G4–6 from Faisal Alsamiti starred share: 26-27 Name list for WASc (boys tabs). */
 export const STUDENT_ROSTER = [

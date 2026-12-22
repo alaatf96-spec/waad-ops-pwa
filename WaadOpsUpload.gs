@@ -290,7 +290,6 @@ var TEACHER_ROSTER = [
   { id: "t35", name: "Mohammed Saleh", role: "teacher" },
   { id: "t36", name: "Nader Abouzeid", role: "teacher" },
   { id: "t37", name: "Nasir Malik", role: "teacher" },
-  { id: "t38", name: "Nihma Almawla", role: "teacher" },
   { id: "t39", name: "Omar Abdouni", role: "teacher" },
   { id: "t40", name: "Omar Alkunaydri", role: "teacher" },
   { id: "t41", name: "Osama Althuwaybi", role: "teacher" },
@@ -303,7 +302,33 @@ var TEACHER_ROSTER = [
   { id: "t49", name: "Souhaim Najah", role: "teacher" },
   { id: "t50", name: "Yamen Zahreddine", role: "teacher" },
   { id: "t51", name: "Ahmad Kharbatli", role: "teacher" }, // a.kharbatli@ — also spelled Ahmad Khorbati / "Ahmed Kh."
+  { id: "t52", name: "Ahmad Sharaf", role: "teacher" }, // joined 22 Dec 2026; t38 stays retired with Nihma Almawla's history
+  { id: "t53", name: "Walid Sharara", role: "teacher" },
 ];
+
+/** Retired IDs: still resolve historical rows, never shown on the active assembly roster. */
+var RETIRED_STAFF = [
+  { id: "t38", name: "Nihma Almawla", role: "teacher" }, // Sep–16 Dec 2026 history stays on t38
+];
+
+function staffById_(id) {
+  var i;
+  for (i = 0; i < TEACHER_ROSTER.length; i++) if (TEACHER_ROSTER[i].id === id) return TEACHER_ROSTER[i];
+  for (i = 0; i < RETIRED_STAFF.length; i++) if (RETIRED_STAFF[i].id === id) return RETIRED_STAFF[i];
+  return null;
+}
+
+function staffIdByName_(nn) {
+  var i;
+  if (!nn) return '';
+  for (i = 0; i < TEACHER_ROSTER.length; i++) {
+    if (attNormName_(TEACHER_ROSTER[i].name) === nn) return TEACHER_ROSTER[i].id;
+  }
+  for (i = 0; i < RETIRED_STAFF.length; i++) {
+    if (attNormName_(RETIRED_STAFF[i].name) === nn) return RETIRED_STAFF[i].id;
+  }
+  return '';
+}
 
 /** Alternate folder/Doc spellings (Helmy vs Hilmi, etc.) */
 var TEACHER_NAME_ALIASES = {
@@ -1540,12 +1565,14 @@ function countMarkedRows_(rows) {
  * One person = one record. Old IDs/spellings collapse onto the canonical staff ID.
  * t42 "Rayan Ashgan" + t01 "Rayan" -> t01 "Rayan Ashgan" (t01 holds the full history).
  * "Ahmad Khorbati" / "Ahmed Kh." -> t51 "Ahmad Kharbatli".
+ * t38 stays "Nihma Almawla" after she leaves the active roster; Ahmad Sharaf is t52, Walid Sharara is t53.
  */
 var STAFF_CANON_ = {
   ids: { t42: 't01' },
   names: {
     'rayan': 't01', 'rayan ashgan': 't01', 'rayan alashgan': 't01', 'rayan alaishqan': 't01',
-    'ahmad khorbati': 't51', 'ahmad kharbatli': 't51', 'ahmed kharbatli': 't51', 'ahmed kh.': 't51', 'ahmed kh': 't51'
+    'ahmad khorbati': 't51', 'ahmad kharbatli': 't51', 'ahmed kharbatli': 't51', 'ahmed kh.': 't51', 'ahmed kh': 't51',
+    'nihma almawla': 't38', 'ahmad sharaf': 't52', 'walid sharara': 't53'
   }
 };
 function canonStaff_(row) {
@@ -1555,13 +1582,8 @@ function canonStaff_(row) {
   var cid = STAFF_CANON_.ids[id] || id;
   var byName = STAFF_CANON_.names[nn];
   if (byName && (!cid || cid === byName || cid === 't01' || cid === 't51')) cid = byName;
-  if (!cid) {
-    for (var i = 0; i < TEACHER_ROSTER.length; i++) {
-      if (attNormName_(TEACHER_ROSTER[i].name) === nn) { cid = TEACHER_ROSTER[i].id; break; }
-    }
-  }
-  var p = null;
-  for (var j = 0; j < TEACHER_ROSTER.length; j++) if (TEACHER_ROSTER[j].id === cid) { p = TEACHER_ROSTER[j]; break; }
+  if (!cid) cid = staffIdByName_(nn);
+  var p = staffById_(cid);
   var out = {};
   for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) out[k] = r[k];
   out.id = cid;
